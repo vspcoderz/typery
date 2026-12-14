@@ -37,6 +37,7 @@ import type {
   WorkspaceSettings,
 } from '@/lib/workspaceTypes'
 import { uid } from '@/lib/utils'
+import { trackEvent } from '@/lib/analytics'
 
 function markdownToBlocks(markdown: string): unknown[] {
   try {
@@ -154,6 +155,7 @@ export function useWorkspace() {
       const current = pagesRef.current.find((p) => p.id === id)
       if (!current) return
       const next: Page = { ...current, ...patch, updatedAt: Date.now() }
+      if (patch.favorite === true && !current.favorite) trackEvent('favorite_added')
       setPages((prev) => prev.map((p) => (p.id === id ? next : p)))
       const editable = patch.blocks !== undefined || patch.title !== undefined || patch.drawing !== undefined
       const last = snapshotTimes().get(id) ?? 0
@@ -186,6 +188,7 @@ export function useWorkspace() {
         updatedAt: now,
       }
       setPages((prev) => [...prev, page])
+      trackEvent('page_created', { kind: page.kind, row: page.databaseId != null })
       return page
     },
     [],
@@ -270,6 +273,7 @@ export function useWorkspace() {
         if (cal) cal.datePropertyId = dateProp.id
       }
       setDatabases((prev) => [...prev, db])
+      trackEvent('database_created', { preset: input.preset ?? 'generic' })
       return db
     },
     [],
@@ -299,6 +303,7 @@ export function useWorkspace() {
         else if (prop.type === 'multi-select') defaults[prop.id] = []
         else defaults[prop.id] = null
       }
+      if (db?.isTasks) trackEvent('task_created')
       return createPage({
         databaseId,
         properties: { ...defaults, ...properties },
@@ -321,6 +326,7 @@ export function useWorkspace() {
       const prop = db?.schema.find((s) => s.id === propertyId)
       if (prop?.type === 'status') {
         patch.completedAt = value === 'Done' ? Date.now() : null
+        if (value === 'Done' && pageNow.completedAt == null) trackEvent('task_completed')
       }
       updatePage(pageId, patch)
     },
@@ -420,6 +426,8 @@ export function useWorkspace() {
   }, [])
 
   const toggleHabit = useCallback((habitId: string, date: string) => {
+    const wasDone = productivity.habits.find((h) => h.id === habitId)?.logs[date] === true
+    if (!wasDone) trackEvent('habit_check')
     setProductivity((prev) => ({
       ...prev,
       habits: prev.habits.map((h) =>
@@ -429,6 +437,7 @@ export function useWorkspace() {
   }, [])
 
   const addFocusSession = useCallback((session: Omit<FocusSession, 'id'>) => {
+    if (session.mode === 'focus') trackEvent('focus_logged', { minutes: session.minutes })
     setProductivity((prev) => ({
       ...prev,
       focusSessions: [...prev.focusSessions, { ...session, id: uid() }],
@@ -472,6 +481,9 @@ export function useWorkspace() {
       const full: import('@/lib/workspaceTypes').CustomWidget = {
         ...widget,
         id: widget.id ?? uid(),
+      }
+      if (!productivity.customWidgets.some((w) => w.id === full.id)) {
+        trackEvent('widget_added', { kind: full.kind })
       }
       setProductivity((prev) => {
         const exists = prev.customWidgets.some((w) => w.id === full.id)

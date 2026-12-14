@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://typery.vspcoderz.tech/sitemap.xml

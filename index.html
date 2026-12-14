@@ -8,18 +8,50 @@
       name="viewport"
       content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content"
     />
-    <meta name="theme-color" content="#0f172a" />
+    <meta name="theme-color" content="#0f172a" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+    <title>Typery - Local-first Notion-style Workspace, Databases &amp; Productivity</title>
     <meta
       name="description"
-      content="Typery — a local-first Notion-style workspace: block pages, databases, tasks, calendar, habits and focus timer that live in your browser. No account, no server."
+      content="Typery is a free local-first Notion-style workspace in your browser: block pages, databases, tasks, calendar, habits, goals and a focus timer. No account, no server, export anytime."
     />
+    <link rel="canonical" href="https://typery.vspcoderz.tech/" />
+    <meta name="robots" content="index, follow, max-image-preview:large" />
+    <meta name="author" content="vspcoderz" />
+    <meta name="application-name" content="Typery" />
+    <meta name="apple-mobile-web-app-title" content="Typery" />
+
+    <!-- Open Graph -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Typery" />
+    <meta property="og:url" content="https://typery.vspcoderz.tech/" />
+    <meta property="og:title" content="Typery - Local-first Notion-style Workspace" />
+    <meta
+      property="og:description"
+      content="Block pages, databases, tasks, calendar events, habits and a focus timer in one browser workspace. No account, no server - everything stays on your device."
+    />
+    <meta property="og:image" content="https://typery.vspcoderz.tech/og-image.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Typery - your local-first workspace: pages, databases and tasks in the browser" />
+    <meta property="og:locale" content="en_US" />
+
+    <!-- Twitter / X -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Typery - Local-first Notion-style Workspace" />
+    <meta
+      name="twitter:description"
+      content="Block pages, databases, tasks, calendar, habits and focus timer in one browser workspace. No account, no server."
+    />
+    <meta name="twitter:image" content="https://typery.vspcoderz.tech/og-image.png" />
+    <meta name="twitter:image:alt" content="Typery app preview" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap"
       rel="stylesheet"
     />
-    <title>Typery — Pages, Databases &amp; Productivity</title>
     <style>
       #app-loader{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:#fff;color:#171717;font-family:Manrope,system-ui,sans-serif}
       html.dark #app-loader{background:#0a0a0a;color:#fafafa}
@@ -38,9 +70,41 @@
         if (dark) document.documentElement.classList.add('dark')
       } catch (e) {}
     </script>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "Typery",
+        "url": "https://typery.vspcoderz.tech/",
+        "description": "A free local-first Notion-style workspace: block pages, databases, tasks, calendar, habits and a focus timer that run entirely in your browser.",
+        "applicationCategory": "ProductivityApplication",
+        "operatingSystem": "Any (web browser)",
+        "browserRequirements": "Requires a modern browser with JavaScript and localStorage.",
+        "inLanguage": "en",
+        "isAccessibleForFree": true,
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+        "author": { "@type": "Organization", "name": "vspcoderz", "url": "https://vspcoderz.tech" },
+        "sameAs": ["https://github.com/vspcoderz/typery"],
+        "image": "https://typery.vspcoderz.tech/og-image.png"
+      }
+    </script>
   </head>
   <body>
     <div id="app-loader" aria-hidden="true"><img src="/icon.svg" width="40" height="40" alt="" /><div style="font-weight:700;font-size:15px">Typery</div><div class="bar"><span></span></div></div>
+    <noscript>
+      <main style="max-width: 40rem; margin: 15vh auto; padding: 0 1.5rem; font-family: Manrope, system-ui, sans-serif; line-height: 1.6">
+        <h1>Typery - your local-first workspace</h1>
+        <p>
+          Typery is a free Notion-style workspace that runs entirely in your browser:
+          block pages, databases, tasks, calendar events, habits, goals and a focus timer.
+          There is no account and no server - your data stays on your device and can be
+          exported as JSON or Markdown at any time.
+        </p>
+        <p>Please enable JavaScript to use the app, or read more on
+          <a href="https://github.com/vspcoderz/typery">GitHub</a>.
+        </p>
+      </main>
+    </noscript>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

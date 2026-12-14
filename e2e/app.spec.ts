@@ -123,9 +123,12 @@ test('command palette opens a page by search', async ({ page }) => {
 
 test('habit check-in toggles and persists', async ({ page }) => {
   const btn = page.getByRole('button', { name: /habit Morning workout today/ })
+  await expect(btn).toBeVisible()
   await expect(btn).toHaveAttribute('aria-pressed', 'false')
   await btn.click()
-  await expect(btn).toHaveAttribute('aria-pressed', 'true')
+  await expect
+    .poll(() => btn.getAttribute('aria-pressed'), { timeout: 10_000 })
+    .toBe('true')
   // Wait until the debounced autosave actually persisted a checked log.
   await expect
     .poll(() =>
@@ -240,7 +243,7 @@ test('custom HTML widget: create via drawer, resize, persist across reload', asy
   await expect(page.getByRole('button', { name: 'Edit widgets' })).toHaveAttribute('aria-pressed', 'true')
   await page.getByRole('button', { name: /HTML embed/ }).click()
   await page.getByLabel('Widget title').fill('Hello Widget')
-  await page.getByLabel('HTML code').fill('<p>Widget works</p><script>document.body.innerHTML += "<span>JSOK</span></script>')
+  await page.getByLabel('HTML code').fill('<p>Widget works</p><script>document.body.innerHTML += "<span>JSOK</span>";</script>')
   await page.getByRole('button', { name: 'Save widget' }).click()
   const frame = page.frameLocator('iframe[title="Hello Widget"]')
   await expect(frame.locator('text=JSOK')).toBeVisible({ timeout: 10_000 })
@@ -259,11 +262,21 @@ test('custom HTML widget: create via drawer, resize, persist across reload', asy
 test('habits page: section in sidebar, check-in persists', async ({ page }) => {
   await openSidebar(page)
   await page.getByRole('button', { name: 'Habits', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Habits' })).toBeVisible()
-  const todayBtn = page.getByRole('button', { name: /^Morning workout on \d{4}-\d{2}-\d{2}$/ }).last()
+  await expect(page.getByRole('heading', { name: 'Habits', level: 1 })).toBeVisible()
+  const today = await page.evaluate(() => {
+    const d = new Date()
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  })
+  // The label gains a ' (done)' suffix once checked, so match both states.
+  const todayBtn = page.getByRole('button', {
+    name: new RegExp(`^Morning workout on ${today}( \\(done\\))?$`),
+  })
+  await expect(todayBtn).toBeVisible()
   await expect(todayBtn).toHaveAttribute('aria-pressed', 'false')
   await todayBtn.click()
-  await expect(todayBtn).toHaveAttribute('aria-pressed', 'true')
+  await expect
+    .poll(() => todayBtn.getAttribute('aria-pressed'), { timeout: 10_000 })
+    .toBe('true')
 })
 
 test('calendar page: add an event on the selected day', async ({ page }) => {
@@ -272,7 +285,7 @@ test('calendar page: add an event on the selected day', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Calendar' })).toBeVisible()
   await page.getByLabel('Event title').fill('Dentist E2E')
   await page.getByRole('button', { name: /Add event/ }).click()
-  await expect(page.getByText('Dentist E2E')).toBeVisible()
+  await expect(page.getByText('Dentist E2E').first()).toBeVisible()
   await expect
     .poll(() => page.evaluate(() => localStorage.getItem('typery.productivity.v2') ?? ''))
     .toContain('Dentist E2E')
@@ -289,7 +302,8 @@ test('context menu: right-click a page in the sidebar', async ({ page }) => {
 test('widgets drawer only shows while editing widgets', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Toggle widgets drawer' })).toHaveCount(0)
   await page.getByRole('button', { name: 'Edit widgets' }).click()
-  await expect(page.getByRole('button', { name: /Drag widget Goals/ }).first()).toBeVisible()
+  await page.getByRole('button', { name: 'Toggle widgets drawer' }).click()
+  await expect(page.getByRole('button', { name: /Drag widget goals/i }).first()).toBeVisible()
   await page.getByRole('button', { name: 'Edit widgets' }).click()
   await expect(page.getByRole('button', { name: 'Toggle widgets drawer' })).toHaveCount(0)
 })

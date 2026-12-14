@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Toaster, toast } from 'sonner'
+import { Analytics } from '@vercel/analytics/react'
 import {
   Check,
   ChevronDown,
@@ -40,6 +41,7 @@ import {
 import { useTheme } from '@/hooks/useTheme'
 import { useWorkspace } from '@/hooks/useWorkspace'
 import { dateKey } from '@/lib/productivity'
+import { isStandalonePwa, trackEvent } from '@/lib/analytics'
 import * as legacyIo from '@/lib/io'
 import {
   exportBackupV2,
@@ -166,6 +168,20 @@ export default function App() {
     persistUserCollapsed(!userCollapsed)
   }, [userCollapsed, persistUserCollapsed])
 
+  // Product analytics: route views (names only) and PWA installs.
+  const lastRouteRef = useRef<string | null>(null)
+  useEffect(() => {
+    if (lastRouteRef.current === route.name) return
+    lastRouteRef.current = route.name
+    trackEvent('route_view', { route: route.name })
+  }, [route])
+  useEffect(() => {
+    const onInstalled = () => trackEvent('pwa_installed')
+    window.addEventListener('appinstalled', onInstalled)
+    if (isStandalonePwa()) trackEvent('route_view', { route: 'pwa' })
+    return () => window.removeEventListener('appinstalled', onInstalled)
+  }, [])
+
   // Track recently opened pages for the command palette.
   useEffect(() => {
     if (route.name !== 'page') return
@@ -209,6 +225,20 @@ export default function App() {
       ? workspace.databases.find((d) => d.id === route.id) ?? null
       : null
 
+  // Keep the document title (browser tab, history, screen readers) in sync.
+  useEffect(() => {
+    const base = 'Typery'
+    let title = base
+    if (route.name === 'dashboard') title = `Dashboard · ${base}`
+    else if (route.name === 'calendar') title = `Calendar · ${base}`
+    else if (route.name === 'habits') title = `Habits · ${base}`
+    else if (route.name === 'trash') title = `Trash · ${base}`
+    else if (route.name === 'notfound') title = `Not found · ${base}`
+    else if (route.name === 'db') title = `${database?.title || 'Database'} · ${base}`
+    else if (route.name === 'page') title = `${page?.title || 'Untitled'} · ${base}`
+    document.title = title
+  }, [route, page, database])
+
   const breadcrumbs = useMemo(() => {
     const crumbs: { label: string; hash: string }[] = []
     if (route.name === 'dashboard') crumbs.push({ label: 'Dashboard', hash: '#/dashboard' })
@@ -242,6 +272,7 @@ export default function App() {
       const parsed = await parseAnyBackupFile(file)
       if (parsed.kind === 'v2') {
         const { added, updated } = workspace.importBackup(parsed.data)
+        trackEvent('backup_imported')
         toast.success(`Imported ${added + updated} pages (${added} new, ${updated} updated).`)
         navigate('#/dashboard')
       } else {
@@ -250,6 +281,7 @@ export default function App() {
           return
         }
         const migrated = workspace.importLegacyNotes(parsed.notes)
+        trackEvent('backup_imported')
         toast.success(`Imported ${migrated.length} legacy notes as pages.`)
         if (migrated[0]) navigate(`#/page/${migrated[0].id}`)
       }
@@ -291,6 +323,7 @@ export default function App() {
 
   function handleExportBackup() {
     exportBackupV2(workspace.pages, workspace.databases, workspace.productivity, workspace.settings)
+    trackEvent('backup_exported')
     toast.success('Backup downloaded.')
   }
 
@@ -570,6 +603,7 @@ export default function App() {
 
       <AppContextMenu workspace={workspace} navigate={navigate} />
 
+      <Analytics />
       <Toaster theme={resolvedTheme} position="bottom-right" closeButton />
     </div>
   )

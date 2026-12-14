@@ -6,7 +6,8 @@ test('drawing: create board, add rect + table + text, export SVG, persist', asyn
 }) => {
   page.setViewportSize({ width: 1400, height: 900 })
   await page.goto('/')
-  await page.getByRole('button', { name: 'Expand sidebar' }).click()
+  const expand = page.getByRole('button', { name: 'Expand sidebar' })
+  if (await expand.count()) await expand.click()
   await page.getByRole('button', { name: /^Drawing$/ }).click()
 
   const canvas = page.getByTestId('drawing-canvas')
@@ -83,7 +84,8 @@ test('migrated legacy drawing demo renders shapes and table', async ({ page }) =
     )
   })
   await page.goto('/')
-  await page.getByRole('button', { name: 'Expand sidebar' }).click()
+  const expand = page.getByRole('button', { name: 'Expand sidebar' })
+  if (await expand.count()) await expand.click()
   await page
     .getByTestId('sidebar')
     .getByRole('button', { name: '✏️ Drawing board demo' })

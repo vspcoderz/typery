@@ -2,7 +2,7 @@
 
 A local-first, Notion-style workspace that runs entirely in your browser: block pages, databases, tasks, calendar events, habits, a focus timer and goals. No account, no server, no sync daemon: everything is stored in `localStorage` and you can export a full backup whenever you want.
 
-**[Live demo](https://typery.vercel.app)** · Deploy your own with Vercel in one click.
+**[Live app](https://typery.vspcoderz.tech)** · Deploy your own with Vercel in one click.
 
 ---
 
@@ -54,6 +54,31 @@ All data is local to the browser under versioned `typery.*` localStorage keys. B
 - Full backup: `.json` (pages, databases, productivity data and settings).
 - All pages as Markdown plus a JSON backup inside a `.zip`.
 - Old v1 Typery backups still import and migrate automatically.
+
+## Analytics
+
+The deployment at [typery.vspcoderz.tech](https://typery.vspcoderz.tech) measures usage with
+[Vercel Web Analytics](https://vercel.com/docs/analytics): cookieless, no fingerprinting, no
+cross-site tracking, aggregate counts only. Enable it once per project in the Vercel dashboard
+(Project -> Analytics), then metrics appear under Visitors / Page Views / Top Pages / Referrers.
+
+Custom events are sent from the app (names and coarse counts only, never content or ids):
+
+| Event | When it fires |
+| --- | --- |
+| `route_view` | a route is opened (dashboard, page, database, calendar, habits, trash) |
+| `favorite_added` | a page is starred (the in-app proxy for "bookmarked this") |
+| `page_created` / `database_created` / `task_created` | content creation |
+| `task_completed` | a task's status flips to Done |
+| `habit_check` | a habit is checked in |
+| `focus_logged` | a Pomodoro focus session is recorded (with minutes) |
+| `widget_added` | a custom dashboard widget is created (with kind) |
+| `backup_exported` / `backup_imported` | JSON/Markdown backup flows |
+| `pwa_installed` | the app is installed as a PWA |
+
+Browser bookmarks cannot be measured (no web API exposes them) - `favorite_added`,
+returning visitors and `pwa_installed` are the honest proxies. Analytics is skipped in tests and
+can be disabled entirely by removing `<Analytics />` from `src/App.tsx`.
 
 ## Project structure
 

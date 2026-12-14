@@ -141,6 +141,11 @@ function sizeOf(ctx: WidgetEditContextValue, id: string): WidgetSize {
   )
 }
 
+function useWidgetSize(id: string): WidgetSize {
+  const ctx = useContext(WidgetEditContext)
+  return sizeOf(ctx, id)
+}
+
 function DragHandle({ widgetId, label }: { widgetId: string; label: string }) {
   const ctx = useContext(WidgetEditContext)
   return (
@@ -211,6 +216,7 @@ function Card({
     // biome-ignore lint/a11y/noStaticElementInteractions: HTML5 drag-and-drop reorder target in edit mode
     <section
       data-widget={widgetId}
+      data-size={sizeOf(ctx, widgetId)}
       data-context-kind="widget"
       data-context-id={widgetId}
       style={orderStyle(ctx.order, widgetId)}
@@ -286,6 +292,13 @@ export function DashboardView({ workspace, navigate }: DashboardViewProps) {
   const doneThisWeek = taskRows.filter(
     (p) => p.completedAt && p.completedAt >= Date.now() - 7 * 86_400_000,
   ).length
+
+  const todaySize = useWidgetSize('today')
+  const calendarSize = useWidgetSize('calendar')
+  const habitsSize = useWidgetSize('habits')
+  const analyticsSize = useWidgetSize('analytics')
+  const goalsSize = useWidgetSize('goals')
+  const recentSize = useWidgetSize('recent')
 
   const [quickTitle, setQuickTitle] = useState('')
   const [habitName, setHabitName] = useState('')
@@ -416,27 +429,29 @@ export function DashboardView({ workspace, navigate }: DashboardViewProps) {
           <Card title="Today" widgetId="today" visible={visible('today')}>
             {tasksDb ? (
               <>
-                <form
-                  className="mb-3 flex gap-2"
-                  onSubmit={(e) => {
-                    e.preventDefault()
-                    if (!quickTitle.trim()) return
-                    const props: Record<string, unknown> = { title: quickTitle.trim() }
-                    if (dueProp) props[dueProp.id] = today
-                    addRow(tasksDb.id, props as never)
-                    setQuickTitle('')
-                  }}
-                >
-                  <Input
-                    value={quickTitle}
-                    onChange={(e) => setQuickTitle(e.target.value)}
-                    placeholder="Quick add task…"
-                    aria-label="Quick add task"
-                  />
-                  <Button type="submit" size="sm"><Plus /> Add</Button>
-                </form>
+                {todaySize !== '1:1' && (
+                  <form
+                    className="mb-3 flex gap-2"
+                    onSubmit={(e) => {
+                      e.preventDefault()
+                      if (!quickTitle.trim()) return
+                      const props: Record<string, unknown> = { title: quickTitle.trim() }
+                      if (dueProp) props[dueProp.id] = today
+                      addRow(tasksDb.id, props as never)
+                      setQuickTitle('')
+                    }}
+                  >
+                    <Input
+                      value={quickTitle}
+                      onChange={(e) => setQuickTitle(e.target.value)}
+                      placeholder="Quick add task…"
+                      aria-label="Quick add task"
+                    />
+                    <Button type="submit" size="sm"><Plus /> Add</Button>
+                  </form>
+                )}
                 <ul className="space-y-1">
-                  {[...overdue, ...dueToday].map((task) => (
+                  {([...overdue, ...dueToday]).slice(0, todaySize === '1:1' ? 3 : undefined).map((task) => (
                     <li key={task.id} className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-accent/60">
                       {statusProp && (
                         <input
@@ -481,13 +496,14 @@ export function DashboardView({ workspace, navigate }: DashboardViewProps) {
                 })),
               ]}
               duePropId={dueProp?.id ?? null}
+              size={calendarSize}
               onOpenDay={() => navigate('#/calendar')}
             />
           </Card>
 
           <Card title="Habits" widgetId="habits" visible={visible('habits')}>
             <ul className="space-y-2">
-              {productivity.habits.map((habit) => {
+              {productivity.habits.slice(0, habitsSize === '1:1' ? 3 : undefined).map((habit) => {
                 const streak = habitStreak(habit, today)
                 const completion = Math.round(habitCompletion(habit, 28, today) * 100)
                 const checked = !!habit.logs[today]
@@ -513,6 +529,7 @@ export function DashboardView({ workspace, navigate }: DashboardViewProps) {
                         <span>target {habit.targetPerWeek}/wk</span>
                       </span>
                     </span>
+                    {habitsSize !== '1:1' && habitsSize !== '1:2' && (
                     <span className="flex gap-0.5" aria-hidden>
                       {Array.from({ length: 14 }, (_, i) => {
                         const d = new Date(Date.now() - (13 - i) * 86_400_000)
@@ -525,6 +542,7 @@ export function DashboardView({ workspace, navigate }: DashboardViewProps) {
                         )
                       })}
                     </span>
+                    )}
                     <button
                       type="button"
                       aria-label={`Delete habit ${habit.name}`}
@@ -540,6 +558,7 @@ export function DashboardView({ workspace, navigate }: DashboardViewProps) {
                 <li className="py-2 text-sm text-muted-foreground">No habits yet — add your first below.</li>
               )}
             </ul>
+            {(habitsSize === '2:1' || habitsSize === '2:2') && (
             <form
               className="mt-3 flex gap-2"
               onSubmit={(e) => {
@@ -559,6 +578,7 @@ export function DashboardView({ workspace, navigate }: DashboardViewProps) {
               <Input value={habitName} onChange={(e) => setHabitName(e.target.value)} placeholder="New habit…" aria-label="New habit name" />
               <Button type="submit" size="sm" variant="outline"><Plus /> Habit</Button>
             </form>
+            )}
           </Card>
 
           <PomodoroCard
@@ -575,7 +595,7 @@ export function DashboardView({ workspace, navigate }: DashboardViewProps) {
 
           <Card title="Goals" widgetId="goals" visible={visible('goals')}>
             <ul className="space-y-3">
-              {productivity.goals.map((goal) => {
+              {productivity.goals.slice(0, goalsSize === '1:1' ? 2 : undefined).map((goal) => {
                 const pct = Math.round(goalProgress(goal) * 100)
                 return (
                   <li key={goal.id}>
@@ -617,6 +637,7 @@ export function DashboardView({ workspace, navigate }: DashboardViewProps) {
                 <li className="text-sm text-muted-foreground">No goals yet.</li>
               )}
             </ul>
+            {(goalsSize === '2:1' || goalsSize === '2:2') && (
             <form
               className="mt-3 flex gap-2"
               onSubmit={(e) => {
@@ -640,24 +661,45 @@ export function DashboardView({ workspace, navigate }: DashboardViewProps) {
               <Input value={goalTarget} onChange={(e) => setGoalTarget(e.target.value)} type="number" min={1} aria-label="Goal target" className="w-20" />
               <Button type="submit" size="sm" variant="outline"><Target className="size-4" /> Goal</Button>
             </form>
+            )}
           </Card>
 
           <Card title="Analytics — last 7 days" widgetId="analytics" visible={visible('analytics')}>
-            <div className="flex items-end gap-2" role="img" aria-label={`Focus minutes last 7 days: ${focus7d}`}>
-              {focusDays.map((d) => (
-                <div key={d.date} className="flex flex-1 flex-col items-center gap-1">
-                  <span className="text-[11px] text-muted-foreground">{d.minutes}m</span>
-                  <div
-                    className="w-full rounded-t bg-primary/80"
-                    style={{ height: `${Math.max(4, (d.minutes / maxFocus) * 72)}px` }}
-                  />
-                  <span className="text-[11px] text-muted-foreground">
-                    {new Date(`${d.date}T00:00:00`).toLocaleDateString(undefined, { weekday: 'narrow' })}
-                  </span>
+            {analyticsSize !== '1:1' &&
+              (analyticsSize === '1:2' ? (
+                <div className="space-y-1.5" role="img" aria-label={`Focus minutes last 7 days: ${focus7d}`}>
+                  {focusDays.map((d) => (
+                    <div key={d.date} className="flex items-center gap-2 text-[11px]">
+                      <span className="w-7 shrink-0 text-muted-foreground">
+                        {new Date(`${d.date}T00:00:00`).toLocaleDateString(undefined, { weekday: 'short' })}
+                      </span>
+                      <div className="h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-muted">
+                        <div
+                          className="h-full rounded-full bg-primary/80"
+                          style={{ width: `${Math.max(3, (d.minutes / maxFocus) * 100)}%` }}
+                        />
+                      </div>
+                      <span className="w-8 shrink-0 text-right text-muted-foreground tabular-nums">{d.minutes}m</span>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="flex items-end gap-2" role="img" aria-label={`Focus minutes last 7 days: ${focus7d}`}>
+                  {focusDays.map((d) => (
+                    <div key={d.date} className="flex flex-1 flex-col items-center gap-1">
+                      <span className="text-[11px] text-muted-foreground">{d.minutes}m</span>
+                      <div
+                        className="w-full rounded-t bg-primary/80"
+                        style={{ height: `${Math.max(4, (d.minutes / maxFocus) * 72)}px` }}
+                      />
+                      <span className="text-[11px] text-muted-foreground">
+                        {new Date(`${d.date}T00:00:00`).toLocaleDateString(undefined, { weekday: 'narrow' })}
+                      </span>
+                    </div>
+                  ))}
                 </div>
               ))}
-            </div>
-            <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+            <div className={cn('mt-3 grid gap-2 text-center', analyticsSize === '1:2' ? 'grid-cols-1' : 'grid-cols-3')}>
               <div className="rounded-lg bg-muted/50 px-2 py-2">
                 <p className="text-lg font-bold">{doneThisWeek}</p>
                 <p className="text-xs text-muted-foreground">tasks done</p>
@@ -685,7 +727,7 @@ export function DashboardView({ workspace, navigate }: DashboardViewProps) {
               {[...pages]
                 .filter((p) => !p.archived && !p.databaseId)
                 .sort((a, b) => b.updatedAt - a.updatedAt)
-                .slice(0, 6)
+                .slice(0, recentSize === '1:1' ? 3 : 6)
                 .map((p) => (
                   <li key={p.id}>
                     <button type="button" className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent/60" onClick={() => navigate(`#/page/${p.id}`)}>
@@ -934,12 +976,22 @@ export function DashboardView({ workspace, navigate }: DashboardViewProps) {
 function MiniCalendar({
   tasks,
   duePropId,
+  size,
   onOpenDay,
 }: {
   tasks: { id: string; title: string; icon: string; properties: Record<string, import('@/lib/workspaceTypes').CellValue> }[]
   duePropId: string | null
+  size: WidgetSize
   onOpenDay: () => void
 }) {
+  const compact = size === '1:1'
+  const detailed = size === '2:2' || size === '1:2'
+  const titlesFor = (day: string) =>
+    duePropId
+      ? tasks
+          .filter((t) => t.properties[duePropId] === day)
+          .map((t) => t.title || 'Untitled')
+      : []
   const now = new Date()
   const [month, setMonth] = useState({ y: now.getFullYear(), m: now.getMonth() })
   const first = new Date(month.y, month.m, 1)
@@ -965,9 +1017,10 @@ function MiniCalendar({
         <button type="button" aria-label="Next month" className="rounded border px-2 py-0.5 text-sm hover:bg-accent" onClick={() => shift(1)}>›</button>
       </div>
       <div className="grid grid-cols-7 gap-1 text-center">
-        {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => (
-          <div key={d} className="py-0.5 text-[11px] text-muted-foreground">{d}</div>
-        ))}
+        {!compact &&
+          ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => (
+            <div key={d} className="py-0.5 text-[11px] text-muted-foreground">{d}</div>
+          ))}
         {cells.map(({ day, inMonth }) => (
           <button
             key={day}
@@ -975,14 +1028,27 @@ function MiniCalendar({
             onClick={onOpenDay}
             title={tasks.filter((t) => duePropId && t.properties[duePropId] === day).map((t) => t.title || 'Untitled').join(', ')}
             className={cn(
-              'rounded-md py-1.5 text-xs hover:bg-accent',
+              'rounded-md text-xs hover:bg-accent',
+              compact ? 'py-1' : 'py-1.5',
+              detailed && 'min-h-14 px-1 py-1 text-left align-top',
               !inMonth && 'opacity-35',
               day === dateKey() && 'font-bold text-primary ring-1 ring-primary/50',
             )}
           >
             {Number(day.slice(8))}
-            {countFor(day) > 0 && (
+            {countFor(day) > 0 && !detailed && (
               <span className="mx-auto mt-0.5 block size-1.5 rounded-full bg-primary" />
+            )}
+            {detailed &&
+              titlesFor(day)
+                .slice(0, 2)
+                .map((title) => (
+                  <span key={title} className="mt-0.5 block truncate rounded bg-primary/15 px-0.5 text-[10px] font-normal text-foreground">
+                    {title}
+                  </span>
+                ))}
+            {detailed && countFor(day) > 2 && (
+              <span className="block text-[10px] font-normal text-muted-foreground">+{countFor(day) - 2}</span>
             )}
             <span className="sr-only">{countFor(day)} tasks</span>
           </button>
@@ -1009,6 +1075,7 @@ function PomodoroCard({
   onLog: (minutes: number, mode: 'focus' | 'break', taskPageId: string | null) => void
   onOpenTask: (id: string) => void
 }) {
+  const size = useWidgetSize('pomodoro')
   const [mode, setMode] = useState<'focus' | 'break'>('focus')
   const planned = mode === 'focus' ? focusMinutes : breakMinutes
   const [remaining, setRemaining] = useState(planned * 60)
@@ -1096,11 +1163,16 @@ function PomodoroCard({
         )}
       </h2>
       <div className="flex flex-col items-center">
-        <p className="text-5xl font-bold tabular-nums" aria-live="off">{mm}:{ss}</p>
+        <p
+          className={cn('font-bold tabular-nums', size === '1:1' ? 'text-3xl' : 'text-5xl')}
+          aria-live="off"
+        >
+          {mm}:{ss}
+        </p>
         <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Pomodoro progress">
           <div className="h-full bg-primary transition-all" style={{ width: `${pct}%` }} />
         </div>
-        <div className="mt-3 flex items-center gap-2">
+        <div className={cn('mt-3 flex items-center gap-2', size === '1:2' && 'flex-wrap justify-center')}>
           <Button
             size="sm"
             onClick={() => {
@@ -1128,6 +1200,7 @@ function PomodoroCard({
             Log & stop
           </Button>
         </div>
+        {size !== '1:1' && (
         <div className="mt-3 flex flex-wrap items-center justify-center gap-2 text-sm">
           <label className="flex items-center gap-1 text-muted-foreground">
             Focus
@@ -1175,6 +1248,7 @@ function PomodoroCard({
             </button>
           )}
         </div>
+        )}
       </div>
     </section>
   )
