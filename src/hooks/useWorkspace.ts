@@ -25,7 +25,9 @@ import type { PageSnapshot } from '@/lib/workspaceTypes'
 import { makeProperty, makeView, emptyBlocks } from '@/lib/database'
 import type {
   BackupV2,
+  CalendarEvent,
   CellValue,
+  CustomWidget,
   Database,
   DbView,
   FocusSession,
@@ -33,9 +35,12 @@ import type {
   Habit,
   Page,
   Productivity,
+  PropertyDef,
   PropertyType,
+  WidgetSize,
   WorkspaceSettings,
 } from '@/lib/workspaceTypes'
+import type { Note } from '@/lib/types'
 import { uid } from '@/lib/utils'
 import { trackEvent } from '@/lib/analytics'
 
@@ -98,6 +103,8 @@ export function useWorkspace() {
 
   const pagesRef = useRef(pages)
   pagesRef.current = pages
+  const productivityRef = useRef(productivity)
+  productivityRef.current = productivity
   const quotaWarned = useRef(false)
   const lastSnapshotRef = useRef<Map<string, number> | null>(null)
 
@@ -304,9 +311,13 @@ export function useWorkspace() {
         else defaults[prop.id] = null
       }
       if (db?.isTasks) trackEvent('task_created')
+      // `title` belongs to the page, not to a database property (callers pass
+      // it through the preset map); everything else is a cell value.
+      const { title, ...cells } = properties
       return createPage({
         databaseId,
-        properties: { ...defaults, ...properties },
+        title: typeof title === 'string' ? title : undefined,
+        properties: { ...defaults, ...cells },
       })
     },
     [createPage, databases],
@@ -345,7 +356,7 @@ export function useWorkspace() {
   )
 
   const updateProperty = useCallback(
-    (databaseId: string, propertyId: string, patch: Partial<import('@/lib/workspaceTypes').PropertyDef>) => {
+    (databaseId: string, propertyId: string, patch: Partial<PropertyDef>) => {
       setDatabases((prev) =>
         prev.map((d) =>
           d.id === databaseId
@@ -410,7 +421,7 @@ export function useWorkspace() {
   }, [])
 
   const addEvent = useCallback(
-    (event: Omit<import('@/lib/workspaceTypes').CalendarEvent, 'id' | 'createdAt'>) => {
+    (event: Omit<CalendarEvent, 'id' | 'createdAt'>) => {
       const full = { ...event, id: uid(), createdAt: Date.now() }
       setProductivity((prev) => ({ ...prev, events: [...prev.events, full] }))
       return full
@@ -426,7 +437,8 @@ export function useWorkspace() {
   }, [])
 
   const toggleHabit = useCallback((habitId: string, date: string) => {
-    const wasDone = productivity.habits.find((h) => h.id === habitId)?.logs[date] === true
+    // Read through the ref: the callbacks below intentionally keep [] deps.
+    const wasDone = productivityRef.current.habits.find((h) => h.id === habitId)?.logs[date] === true
     if (!wasDone) trackEvent('habit_check')
     setProductivity((prev) => ({
       ...prev,
@@ -467,7 +479,7 @@ export function useWorkspace() {
   }, [])
 
   const setWidgetSize = useCallback(
-    (id: string, size: import('@/lib/workspaceTypes').WidgetSize) => {
+    (id: string, size: WidgetSize) => {
       setProductivity((prev) => ({
         ...prev,
         widgetSizes: { ...prev.widgetSizes, [id]: size },
@@ -477,12 +489,12 @@ export function useWorkspace() {
   )
 
   const upsertCustomWidget = useCallback(
-    (widget: Omit<import('@/lib/workspaceTypes').CustomWidget, 'id'> & { id?: string }) => {
-      const full: import('@/lib/workspaceTypes').CustomWidget = {
+    (widget: Omit<CustomWidget, 'id'> & { id?: string }) => {
+      const full: CustomWidget = {
         ...widget,
         id: widget.id ?? uid(),
       }
-      if (!productivity.customWidgets.some((w) => w.id === full.id)) {
+      if (!productivityRef.current.customWidgets.some((w) => w.id === full.id)) {
         trackEvent('widget_added', { kind: full.kind })
       }
       setProductivity((prev) => {
@@ -573,7 +585,7 @@ export function useWorkspace() {
     [databases],
   )
 
-  const importLegacyNotes = useCallback((notes: import('@/lib/types').Note[]): Page[] => {
+  const importLegacyNotes = useCallback((notes: Note[]): Page[] => {
     const migrated = migrateLegacyNotes(notes, markdownToBlocks)
     setPages((prev) => {
       const byId = new Map(prev.map((p) => [p.id, p]))

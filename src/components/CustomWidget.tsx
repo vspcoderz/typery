@@ -58,10 +58,12 @@ interface CustomWidgetBodyProps {
 export function CustomWidgetBody({ widget, maxHeight }: CustomWidgetBodyProps) {
   const dark = useIsDark()
   const height = maxHeight ? Math.min(widget.height, maxHeight) : widget.height
-  const [imgError, setImgError] = useState(false)
+  // Keyed by URL, not a boolean: the dialog preview swaps content in place,
+  // and a new URL deserves a fresh attempt.
+  const [imgErrorUrl, setImgErrorUrl] = useState<string | null>(null)
 
   if (widget.kind === 'image') {
-    if (imgError || !widget.content) {
+    if (!widget.content || imgErrorUrl === widget.content) {
       return (
         <div
           data-testid="custom-widget-body"
@@ -88,7 +90,7 @@ export function CustomWidgetBody({ widget, maxHeight }: CustomWidgetBodyProps) {
         className="w-full rounded-md bg-muted object-cover"
         style={{ height }}
         loading="lazy"
-        onError={() => setImgError(true)}
+        onError={() => setImgErrorUrl(widget.content)}
       />
     )
   }

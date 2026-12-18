@@ -21,6 +21,7 @@ import type {
 import { BACKUP_V2_APP, BACKUP_V2_VERSION } from './workspaceTypes'
 import { isPropertyType } from './database'
 import { ALL_WIDGETS, DEFAULT_WIDGET_SIZES, isWidgetSize } from './workspaceTypes'
+import { dateKey, parseDateKey } from './productivity'
 import { uid } from './utils'
 
 export const PAGES_KEY = 'typery.pages.v2'
@@ -33,11 +34,26 @@ export const MAX_PAGE_SNAPSHOTS_PER_PAGE = 25
 export const MAX_PAGE_SNAPSHOTS_TOTAL = 300
 
 function readJSON<T>(key: string, fallback: T): T {
+  let raw: string | null = null
   try {
-    const raw = localStorage.getItem(key)
-    if (raw == null) return fallback
+    raw = localStorage.getItem(key)
+  } catch {
+    return fallback
+  }
+  if (raw == null) return fallback
+  try {
     return JSON.parse(raw) as T
   } catch {
+    // Keep an untouched copy so a corrupt value is never silently
+    // overwritten by the next auto-save.
+    try {
+      if (localStorage.getItem(`${key}.corrupt`) == null) {
+        localStorage.setItem(`${key}.corrupt`, raw)
+      }
+    } catch {
+      /* ignore */
+    }
+    console.warn(`Typery: could not parse ${key} — kept a copy at ${key}.corrupt`)
     return fallback
   }
 }
@@ -234,9 +250,13 @@ function sanitizeCustomWidget(v: unknown): CustomWidget | null {
 export function sanitizeEvent(v: unknown): CalendarEvent | null {
   if (!isRecord(v)) return null
   const date = strOr(v.date, '')
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return null
+  // Real calendar dates only: `2026-13-45` must not round-trip.
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || dateKey(parseDateKey(date)) !== date) {
+    return null
+  }
+  // `HH:MM` with real hour/minute ranges.
   const time =
-    typeof v.time === 'string' && /^\d{2}:\d{2}$/.test(v.time) ? v.time : null
+    typeof v.time === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v.time) ? v.time : null
   return {
     id: typeof v.id === 'string' && v.id ? v.id : uid(),
     title: strOr(v.title, 'Event').slice(0, 200),
@@ -249,9 +269,13 @@ export function sanitizeEvent(v: unknown): CalendarEvent | null {
 export function sanitizeProductivity(v: unknown): Productivity {
   const empty: Productivity = { habits: [], focusSessions: [], goals: [], widgets: [...ALL_WIDGETS], customWidgets: [], widgetOrder: [...ALL_WIDGETS], widgetSizes: { ...DEFAULT_WIDGET_SIZES }, events: [] }
   if (!isRecord(v)) return empty
-  const widgets = stringArray(v.widgets).filter((w) =>
-    (ALL_WIDGETS as readonly string[]).includes(w),
-  )
+  // An empty `widgets` array is a real state (every widget hidden); only a
+  // missing or unreadable field falls back to showing every widget.
+  const storedWidgets = Array.isArray(v.widgets)
+    ? v.widgets.filter((w): w is string => typeof w === 'string')
+    : null
+  const validWidgets =
+    storedWidgets?.filter((w) => (ALL_WIDGETS as readonly string[]).includes(w)) ?? []
   const customWidgets = Array.isArray(v.customWidgets)
     ? v.customWidgets.map(sanitizeCustomWidget).filter((w): w is CustomWidget => w !== null)
     : []
@@ -284,7 +308,10 @@ export function sanitizeProductivity(v: unknown): Productivity {
     goals: Array.isArray(v.goals)
       ? v.goals.map(sanitizeGoal).filter((g): g is Goal => g !== null)
       : [],
-    widgets: widgets.length > 0 ? widgets : [...ALL_WIDGETS],
+    widgets:
+      storedWidgets && (storedWidgets.length === 0 || validWidgets.length > 0)
+        ? validWidgets
+        : [...ALL_WIDGETS],
     customWidgets,
     widgetOrder,
     widgetSizes,

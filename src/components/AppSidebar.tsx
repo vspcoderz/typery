@@ -134,13 +134,23 @@ export function AppSidebar(props: AppSidebarProps) {
     typeof window !== 'undefined' ? window.matchMedia('(min-width: 1024px)').matches : false,
   )
   const [widthDragging, setWidthDragging] = useState(false)
+  const dragCleanupRef = useRef<(() => void) | null>(null)
+  useEffect(() => () => dragCleanupRef.current?.(), [])
   useEffect(() => {
     const mq = window.matchMedia('(min-width: 1024px)')
     const onChange = () => setIsDesktop(mq.matches)
     mq.addEventListener('change', onChange)
     return () => mq.removeEventListener('change', onChange)
   }, [])
-  /** Collapsed (desktop): user pref or auto-hidden while on the dashboard route. */
+  useEffect(() => {
+    if (!mobileOpen) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onCloseMobile()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [mobileOpen, onCloseMobile])
+  /** Collapsed (desktop) and hidden off-canvas: nothing inside is interactive. */
   const autoHidden = collapsed && isDesktop
   const sidebarWidthRef = useRef(sidebarWidth)
   sidebarWidthRef.current = sidebarWidth
@@ -159,11 +169,15 @@ export function AppSidebar(props: AppSidebarProps) {
     const startW = sidebarWidthRef.current
     const move = (ev: PointerEvent) =>
       setSidebarWidth(Math.min(440, Math.max(0, startW + ev.clientX - startX)))
-    const up = () => {
+    const teardown = () => {
       window.removeEventListener('pointermove', move)
       window.removeEventListener('pointerup', up)
+      dragCleanupRef.current = null
       document.body.style.cursor = ''
       document.body.style.userSelect = ''
+    }
+    const up = () => {
+      teardown()
       setWidthDragging(false)
       if (sidebarWidthRef.current < 140) {
         // Dragged past the minimum: collapse the sidebar (ribbon reopens it).
@@ -173,6 +187,7 @@ export function AppSidebar(props: AppSidebarProps) {
         persistSidebarWidth(clampSidebarWidth(sidebarWidthRef.current))
       }
     }
+    dragCleanupRef.current = teardown
     setWidthDragging(true)
     document.body.style.cursor = 'col-resize'
     document.body.style.userSelect = 'none'
@@ -328,6 +343,7 @@ export function AppSidebar(props: AppSidebarProps) {
     <aside
       data-testid="sidebar"
       style={{ width: autoHidden ? 0 : sidebarWidth } as CSSProperties}
+      inert={autoHidden || (!isDesktop && !mobileOpen)}
       className={cn(
         'text-sidebar-foreground fixed inset-y-0 left-0 z-40 flex max-w-[85vw] shrink-0 flex-col overflow-hidden border-r bg-background shadow-xl duration-200 lg:relative lg:max-w-none lg:translate-x-0 lg:border-r-0 lg:bg-transparent lg:shadow-none',
         widthDragging ? '[transition:none]' : 'transition-[transform,width,opacity]',

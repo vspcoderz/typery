@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import type { CellValue, PropertyDef } from '@/lib/workspaceTypes'
 import { cn } from '@/lib/utils'
 
@@ -15,6 +16,40 @@ export function statusColor(value: string): string {
   if (value === 'In progress') return 'bg-blue-500/20 text-blue-700 dark:text-blue-300'
   if (value === 'Urgent' || value === 'High') return 'bg-red-500/20 text-red-700 dark:text-red-300'
   return 'bg-muted text-muted-foreground'
+}
+
+/**
+ * Edits a comma-separated draft and only parses on blur/Enter, so the
+ * separator survives long enough to enter a second option.
+ */
+function MultiSelectInput({ property, value, onChange }: CellEditorProps) {
+  const committed = Array.isArray(value) ? value.join(', ') : ''
+  const [draft, setDraft] = useState<string | null>(null)
+  const commit = () => {
+    if (draft === null) return
+    setDraft(null)
+    const next = draft
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean)
+    if (next.join(', ') !== committed) onChange(next)
+  }
+  return (
+    <input
+      aria-label={property.name}
+      className={inputCls}
+      placeholder="Comma separated…"
+      value={draft ?? committed}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault()
+          commit()
+        }
+      }}
+    />
+  )
 }
 
 export function CellEditor({ property, value, onChange }: CellEditorProps) {
@@ -70,22 +105,7 @@ export function CellEditor({ property, value, onChange }: CellEditorProps) {
         </select>
       )
     case 'multi-select':
-      return (
-        <input
-          aria-label={property.name}
-          className={inputCls}
-          placeholder="Comma separated…"
-          value={Array.isArray(value) ? value.join(', ') : ''}
-          onChange={(e) =>
-            onChange(
-              e.target.value
-                .split(',')
-                .map((s) => s.trim())
-                .filter(Boolean),
-            )
-          }
-        />
-      )
+      return <MultiSelectInput property={property} value={value} onChange={onChange} />
     case 'url':
       return value && typeof value === 'string' ? (
         <span className="flex items-center gap-1 px-1">

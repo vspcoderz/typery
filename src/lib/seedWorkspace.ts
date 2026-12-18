@@ -1,5 +1,5 @@
 import { makeProperty, makeView } from './database'
-import { dateKey } from './productivity'
+import { addDaysKey, dateKey } from './productivity'
 import type {
   Database,
   Page,
@@ -157,7 +157,7 @@ export function seedWorkspace(now = Date.now()): SeedWorkspace {
         name: 'Morning workout',
         icon: '🏃',
         targetPerWeek: 5,
-        logs: { [dateKey(now - 86_400_000)]: true },
+        logs: { [addDaysKey(today, -1)]: true },
         createdAt: now,
       },
       {

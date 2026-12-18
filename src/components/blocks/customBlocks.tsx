@@ -40,11 +40,15 @@ const MermaidSpec = createReactBlockSpec(
       const code = typeof block.props.code === 'string' ? block.props.code : draft
 
       const commit = (value: string) => {
-        if (timer.current) clearTimeout(timer.current)
+        clearTimeout(timer.current)
         timer.current = setTimeout(() => {
-          editor.updateBlock(block, { props: { code: value } })
+          // The block can be deleted while the debounce is still pending.
+          if (editor.getBlock(block.id)) {
+            editor.updateBlock(block, { props: { code: value } })
+          }
         }, 300)
       }
+      useEffect(() => () => clearTimeout(timer.current), [])
 
       return (
         <div className="w-full" data-testid="mermaid-block">

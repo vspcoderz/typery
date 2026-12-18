@@ -10,6 +10,12 @@ import { uid } from './utils'
 
 export const TITLE_PROPERTY_ID = 'title'
 
+/**
+ * Synthetic cell key used by calendar views for rows that carry their own
+ * date instead of one stored in a database property (calendar events).
+ */
+export const EVENT_DATE_PROPERTY = '__event_date__'
+
 const PROPERTY_TYPES: PropertyType[] = [
   'text',
   'number',
@@ -132,7 +138,9 @@ export function groupRows(
         })()
       g.rows.push(row)
     }
-    if (labels.length === 0 || (labels.length === 1 && labels[0] === '')) {
+    // The loop above already files `['']` under the __empty__ key; only a
+    // truly empty label list (empty multi-select) needs the extra push.
+    if (labels.length === 0) {
       const g =
         extra.get('__empty__') ??
         (() => {

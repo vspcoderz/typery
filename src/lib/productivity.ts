@@ -41,13 +41,14 @@ export function habitCompletion(habit: Habit, days = 28, today = dateKey()): num
   return days === 0 ? 0 : done / days
 }
 
+/** Focus minutes whose session ended inside `[startTs, endTs)`. */
 export function focusMinutesInRange(
   sessions: FocusSession[],
   startTs: number,
   endTs: number,
 ): number {
   return sessions
-    .filter((s) => s.mode === 'focus' && s.endedAt >= startTs && s.endedAt <= endTs)
+    .filter((s) => s.mode === 'focus' && s.endedAt >= startTs && s.endedAt < endTs)
     .reduce((sum, s) => sum + s.minutes, 0)
 }
 
@@ -60,8 +61,9 @@ export function focusMinutesPerDay(
   const out: { date: string; minutes: number }[] = []
   for (let i = days - 1; i >= 0; i--) {
     const date = addDaysKey(today, -i)
+    // Calendar-day bounds, not fixed 24 h windows: a DST day is 23 or 25 h.
     const start = parseDateKey(date).getTime()
-    const end = start + 86_400_000
+    const end = parseDateKey(addDaysKey(date, 1)).getTime()
     out.push({ date, minutes: focusMinutesInRange(sessions, start, end) })
   }
   return out

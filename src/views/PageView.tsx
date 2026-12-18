@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { History, ImagePlus, Star, StarOff, SmilePlus } from '@/lib/icons'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -38,6 +38,33 @@ export function PageView({ workspace, page, dark, navigate }: PageViewProps) {
   const [historyOpen, setHistoryOpen] = useState(false)
   const [iconOpen, setIconOpen] = useState(false)
   const [coverOpen, setCoverOpen] = useState(false)
+  const iconRef = useRef<HTMLDivElement | null>(null)
+  const coverRef = useRef<HTMLDivElement | null>(null)
+
+  // Dismiss the icon/cover pickers on outside click or Escape.
+  useEffect(() => {
+    if (!iconOpen && !coverOpen) return
+    const onPointerDown = (e: PointerEvent) => {
+      const el = e.target instanceof HTMLElement ? e.target : null
+      if (iconOpen && !(iconRef.current?.contains(el) || el?.closest('[data-icon-toggle]'))) {
+        setIconOpen(false)
+      }
+      if (coverOpen && !(coverRef.current?.contains(el) || el?.closest('[data-cover-toggle]'))) {
+        setCoverOpen(false)
+      }
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      setIconOpen(false)
+      setCoverOpen(false)
+    }
+    document.addEventListener('pointerdown', onPointerDown)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [iconOpen, coverOpen])
   const now = Date.now()
   const database = page.databaseId
     ? workspace.databases.find((d) => d.id === page.databaseId) ?? null
@@ -87,6 +114,7 @@ export function PageView({ workspace, page, dark, navigate }: PageViewProps) {
           <div className="flex items-start gap-2">
             <button
               type="button"
+              data-icon-toggle
               aria-label="Change page icon"
               title="Change icon"
               onClick={() => setIconOpen((v) => !v)}
@@ -104,7 +132,7 @@ export function PageView({ workspace, page, dark, navigate }: PageViewProps) {
             </div>
           </div>
           {iconOpen && (
-            <div className="mt-2 flex max-w-sm flex-wrap gap-1 rounded-lg border bg-popover p-2 shadow-md">
+            <div ref={iconRef} className="mt-2 flex max-w-sm flex-wrap gap-1 rounded-lg border bg-popover p-2 shadow-md">
               {EMOJIS.map((e) => (
                 <button
                   key={e}
@@ -125,10 +153,10 @@ export function PageView({ workspace, page, dark, navigate }: PageViewProps) {
 
         {/* Add icon/cover hover actions */}
         <div className="mb-1 flex gap-1 text-xs text-muted-foreground">
-          <button type="button" className="flex items-center gap-1 rounded px-1.5 py-0.5 hover:bg-accent hover:text-foreground" onClick={() => setIconOpen((v) => !v)}>
+          <button type="button" data-icon-toggle className="flex items-center gap-1 rounded px-1.5 py-0.5 hover:bg-accent hover:text-foreground" onClick={() => setIconOpen((v) => !v)}>
             <SmilePlus className="size-3.5" /> Add icon
           </button>
-          <button type="button" className="flex items-center gap-1 rounded px-1.5 py-0.5 hover:bg-accent hover:text-foreground" onClick={() => setCoverOpen((v) => !v)}>
+          <button type="button" data-cover-toggle className="flex items-center gap-1 rounded px-1.5 py-0.5 hover:bg-accent hover:text-foreground" onClick={() => setCoverOpen((v) => !v)}>
             <ImagePlus className="size-3.5" /> Add cover
           </button>
           {page.cover && (
@@ -138,7 +166,7 @@ export function PageView({ workspace, page, dark, navigate }: PageViewProps) {
           )}
         </div>
         {coverOpen && (
-          <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border bg-popover p-2 shadow-sm">
+          <div ref={coverRef} className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border bg-popover p-2 shadow-sm">
             {COVERS.map((c) => (
               <button
                 key={c}

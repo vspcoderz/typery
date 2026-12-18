@@ -33,6 +33,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import type { WorkspaceApi } from '@/hooks/useWorkspace'
 import {
+  addDaysKey,
   dateKey,
   focusMinutesPerDay,
   goalProgress,
@@ -487,15 +488,22 @@ export function DashboardView({ workspace, navigate }: DashboardViewProps) {
           <Card title="Calendar" widgetId="calendar" visible={visible('calendar')}>
             <MiniCalendar
               tasks={[
-                ...taskRows,
+                ...taskRows.map((t) => ({
+                  id: t.id,
+                  title: t.title,
+                  icon: t.icon,
+                  date:
+                    dueProp && typeof t.properties[dueProp.id] === 'string'
+                      ? (t.properties[dueProp.id] as string)
+                      : null,
+                })),
                 ...productivity.events.map((e) => ({
                   id: `event:${e.id}`,
                   title: e.title,
                   icon: '🗓️',
-                  properties: dueProp ? { [dueProp.id]: e.date } : {},
+                  date: e.date,
                 })),
               ]}
-              duePropId={dueProp?.id ?? null}
               size={calendarSize}
               onOpenDay={() => navigate('#/calendar')}
             />
@@ -532,8 +540,7 @@ export function DashboardView({ workspace, navigate }: DashboardViewProps) {
                     {habitsSize !== '1:1' && habitsSize !== '1:2' && (
                     <span className="flex gap-0.5" aria-hidden>
                       {Array.from({ length: 14 }, (_, i) => {
-                        const d = new Date(Date.now() - (13 - i) * 86_400_000)
-                        const key = dateKey(d)
+                        const key = addDaysKey(today, -(13 - i))
                         return (
                           <span
                             key={key}
@@ -975,23 +982,17 @@ export function DashboardView({ workspace, navigate }: DashboardViewProps) {
 
 function MiniCalendar({
   tasks,
-  duePropId,
   size,
   onOpenDay,
 }: {
-  tasks: { id: string; title: string; icon: string; properties: Record<string, import('@/lib/workspaceTypes').CellValue> }[]
-  duePropId: string | null
+  tasks: { id: string; title: string; icon: string; date: string | null }[]
   size: WidgetSize
   onOpenDay: () => void
 }) {
   const compact = size === '1:1'
   const detailed = size === '2:2' || size === '1:2'
   const titlesFor = (day: string) =>
-    duePropId
-      ? tasks
-          .filter((t) => t.properties[duePropId] === day)
-          .map((t) => t.title || 'Untitled')
-      : []
+    tasks.filter((t) => t.date === day).map((t) => t.title || 'Untitled')
   const now = new Date()
   const [month, setMonth] = useState({ y: now.getFullYear(), m: now.getMonth() })
   const first = new Date(month.y, month.m, 1)
@@ -1001,8 +1002,7 @@ function MiniCalendar({
     const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i)
     return { day: dateKey(d), inMonth: d.getMonth() === month.m }
   })
-  const countFor = (day: string) =>
-    duePropId ? tasks.filter((t) => t.properties[duePropId] === day).length : 0
+  const countFor = (day: string) => tasks.filter((t) => t.date === day).length
   const shift = (d: number) => {
     const nd = new Date(month.y, month.m + d, 1)
     setMonth({ y: nd.getFullYear(), m: nd.getMonth() })
@@ -1026,7 +1026,7 @@ function MiniCalendar({
             key={day}
             type="button"
             onClick={onOpenDay}
-            title={tasks.filter((t) => duePropId && t.properties[duePropId] === day).map((t) => t.title || 'Untitled').join(', ')}
+            title={titlesFor(day).join(', ')}
             className={cn(
               'rounded-md text-xs hover:bg-accent',
               compact ? 'py-1' : 'py-1.5',
@@ -1088,24 +1088,20 @@ function PomodoroCard({
     setRunning(false)
   }, [planned])
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: onLog identity intentionally excluded to avoid resetting the ticking interval
   useEffect(() => {
     if (!running) return
-    const t = setInterval(() => {
-      setRemaining((r) => {
-        if (r <= 1) {
-          setRunning(false)
-          onLog(planned, mode, taskId || null)
-          toast.success(mode === 'focus' ? 'Focus session complete 🎉' : 'Break over — back to it!')
-          setMode((m) => (m === 'focus' ? 'break' : 'focus'))
-          return 0
-        }
-        return r - 1
-      })
-    }, 1000)
+    const t = setInterval(() => setRemaining((r) => Math.max(0, r - 1)), 1000)
     return () => clearInterval(t)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [running, mode, planned, taskId])
+  }, [running])
+
+  // Completion side effects stay outside the state updater (StrictMode-safe).
+  useEffect(() => {
+    if (!running || remaining > 0) return
+    setRunning(false)
+    onLog(planned, mode, taskId || null)
+    toast.success(mode === 'focus' ? 'Focus session complete 🎉' : 'Break over — back to it!')
+    setMode((m) => (m === 'focus' ? 'break' : 'focus'))
+  }, [remaining, running, onLog, planned, mode, taskId])
 
   if (!visible) return null
   const elapsed = planned * 60 - remaining

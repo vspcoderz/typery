@@ -147,7 +147,7 @@ export default function App() {
     return () => window.removeEventListener('hashchange', onHash)
   }, [])
 
-  // Sidebar collapse: user pref + auto-hide while on the dashboard route.
+  // Sidebar collapse: persisted user pref (small-screen drawer state is separate).
   const [userCollapsed, setUserCollapsed] = useState<boolean>(() => {
     try {
       return localStorage.getItem('typery.sidebarCollapsed.v1') === '1'
@@ -203,10 +203,16 @@ export default function App() {
   workspaceRef.current = workspace
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      const el = e.target instanceof HTMLElement ? e.target : null
+      const inEditor = el?.isContentEditable === true
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        // Inside the block editor Ctrl+K belongs to BlockNote's link tool.
+        if (inEditor) return
         e.preventDefault()
         setPaletteOpen((v) => !v)
       } else if (e.altKey && e.key.toLowerCase() === 'n') {
+        // Never hijack Alt+N while the user is typing in a field.
+        if (inEditor || el?.closest('input, textarea, select')) return
         e.preventDefault()
         const p = workspaceRef.current.createPage()
         navigate(`#/page/${p.id}`)
@@ -535,7 +541,7 @@ export default function App() {
         {route.name === 'calendar' && <CalendarPage workspace={workspace} navigate={navigate} />}
         {route.name === 'habits' && <HabitsPage workspace={workspace} />}
         {route.name === 'db' && database && (
-          <DatabaseView workspace={workspace} databaseId={database.id} navigate={navigate} />
+          <DatabaseView key={database.id} workspace={workspace} databaseId={database.id} navigate={navigate} />
         )}
         {route.name === 'notfound' && (
           <NotFoundPage onPrimary={() => navigate('#/dashboard')} />

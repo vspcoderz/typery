@@ -409,23 +409,20 @@ function PomodoroMini({
     setRunning(false)
   }, [planned])
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: onLog identity intentionally excluded so ticks are not reset
   useEffect(() => {
     if (!running) return
-    const t = setInterval(() => {
-      setRemaining((r) => {
-        if (r <= 1) {
-          setRunning(false)
-          onLog(planned, mode)
-          toast.success(mode === 'focus' ? 'Focus session complete 🎉' : 'Break over — back to it!')
-          setMode((m) => (m === 'focus' ? 'break' : 'focus'))
-          return 0
-        }
-        return r - 1
-      })
-    }, 1000)
+    const t = setInterval(() => setRemaining((r) => Math.max(0, r - 1)), 1000)
     return () => clearInterval(t)
-  }, [running, mode, planned])
+  }, [running])
+
+  // Completion side effects stay outside the state updater (StrictMode-safe).
+  useEffect(() => {
+    if (!running || remaining > 0) return
+    setRunning(false)
+    onLog(planned, mode)
+    toast.success(mode === 'focus' ? 'Focus session complete 🎉' : 'Break over — back to it!')
+    setMode((m) => (m === 'focus' ? 'break' : 'focus'))
+  }, [remaining, running, onLog, planned, mode])
 
   const elapsed = planned * 60 - remaining
   const pct = planned > 0 ? Math.round((elapsed / (planned * 60)) * 100) : 0

@@ -3,6 +3,7 @@ import { CalendarDays, Plus, Trash2 } from '@/lib/icons'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { parseDateKey } from '@/lib/productivity'
+import { EVENT_DATE_PROPERTY } from '@/lib/database'
 import { CalendarGrid } from './DatabaseView'
 import type { WorkspaceApi } from '@/hooks/useWorkspace'
 import { dateKey } from '@/lib/productivity'
@@ -52,17 +53,17 @@ export function CalendarPage({ workspace, navigate }: CalendarPageProps) {
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: templatePage is a stable-shape local; key deps are the ids it derives from
   const combinedRows = useMemo<Page[]>(() => {
-    const eventRows: Page[] = dueProp
-      ? productivity.events.map((e) => ({
-          ...templatePage,
-          id: `event:${e.id}`,
-          title: e.title,
-          icon: '🗓️',
-          properties: { [dueProp.id]: e.date },
-        }))
-      : []
+    // Events carry their own date key so they show up even when the tasks
+    // database has no date property (or was deleted).
+    const eventRows: Page[] = productivity.events.map((e) => ({
+      ...templatePage,
+      id: `event:${e.id}`,
+      title: e.title,
+      icon: '🗓️',
+      properties: { [EVENT_DATE_PROPERTY]: e.date },
+    }))
     return [...taskRows, ...eventRows]
-  }, [taskRows, productivity.events, dueProp?.id, tasksDb?.id])
+  }, [taskRows, productivity.events, tasksDb?.id])
 
   const dayEvents = productivity.events
     .filter((e) => e.date === selectedDay)
@@ -89,7 +90,7 @@ export function CalendarPage({ workspace, navigate }: CalendarPageProps) {
             month={month}
             setMonth={setMonth}
             rows={combinedRows}
-            datePropertyId={dueProp?.id ?? null}
+            datePropertyIds={[dueProp?.id, EVENT_DATE_PROPERTY].filter((id): id is string => !!id)}
             selectedDay={selectedDay}
             onSelectDay={setSelectedDay}
             onOpen={open}

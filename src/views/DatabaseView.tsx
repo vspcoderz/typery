@@ -381,11 +381,22 @@ export function DatabaseView({ workspace, databaseId, navigate }: DatabaseViewPr
                 <button
                   type="button"
                   className="mt-2 flex items-center gap-1 rounded-md px-2 py-1 text-sm text-muted-foreground hover:bg-accent"
-                  onClick={() =>
-                    handleAddRow(
-                      view.groupByPropertyId ? { [view.groupByPropertyId]: group.key } : {},
-                    )
-                  }
+                  onClick={() => {
+                    const propId = view.groupByPropertyId
+                    if (!propId) {
+                      handleAddRow()
+                      return
+                    }
+                    const groupProp = database.schema.find((p) => p.id === propId)
+                    handleAddRow({
+                      [propId]:
+                        group.key === '__empty__'
+                          ? null
+                          : groupProp?.type === 'multi-select'
+                            ? [group.key]
+                            : group.key,
+                    })
+                  }}
                 >
                   <Plus className="size-4" /> New
                 </button>
@@ -399,7 +410,7 @@ export function DatabaseView({ workspace, databaseId, navigate }: DatabaseViewPr
             month={calMonth}
             setMonth={setCalMonth}
             rows={rows}
-            datePropertyId={view.datePropertyId}
+            datePropertyIds={view.datePropertyId ? [view.datePropertyId] : []}
             selectedDay={selectedDay}
             onSelectDay={(d) => setSelectedDay(d)}
             onOpen={openRow}
@@ -524,7 +535,7 @@ export function CalendarGrid({
   month,
   setMonth,
   rows,
-  datePropertyId,
+  datePropertyIds,
   selectedDay,
   onSelectDay,
   onOpen,
@@ -533,7 +544,8 @@ export function CalendarGrid({
   month: { y: number; m: number }
   setMonth: (m: { y: number; m: number }) => void
   rows: Page[]
-  datePropertyId: string | null
+  /** Cell keys that may hold a row's `YYYY-MM-DD`; first match wins. */
+  datePropertyIds: string[]
   selectedDay: string
   onSelectDay: (day: string) => void
   onOpen: (page: Page) => void
@@ -548,15 +560,14 @@ export function CalendarGrid({
   })
 
   const byDay = new Map<string, Page[]>()
-  if (datePropertyId) {
-    for (const r of rows) {
-      const v = r.properties[datePropertyId]
-      if (typeof v === 'string' && v) {
-        const arr = byDay.get(v) ?? []
-        arr.push(r)
-        byDay.set(v, arr)
-      }
-    }
+  for (const r of rows) {
+    const day = datePropertyIds
+      .map((id) => r.properties[id])
+      .find((v): v is string => typeof v === 'string' && v !== '')
+    if (!day) continue
+    const arr = byDay.get(day) ?? []
+    arr.push(r)
+    byDay.set(day, arr)
   }
   const today = dateKey()
   const monthName = first.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })
